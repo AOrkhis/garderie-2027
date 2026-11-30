@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, apiBlob, jetonExpire, jetons, rafraichirSession } from '@/api/client'
 import type { Jetons, Moi } from '@/api/types'
+import { inactifDepuisTropLongtemps, noterActivite } from '@/utils/inactivite'
 
 export const useAuthStore = defineStore('auth', () => {
   const moi = ref<Moi | null>(null)
@@ -57,6 +58,8 @@ export const useAuthStore = defineStore('auth', () => {
   let sequence = 0
   async function chargerMoi() {
     const n = ++sequence
+    // Onglet rouvert après une longue inactivité : la session est terminée.
+    if (jetons.lire() && inactifDepuisTropLongtemps()) jetons.ecrire(null)
     const j = jetons.lire()
     let resultat: Moi | null = null
     if (j && !(jetonExpire(j.accessToken) && !(await rafraichirSession()))) {
@@ -78,6 +81,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function ouvrirSession(j: Jetons) {
     const n = ++sequence
     jetons.ecrire(j)
+    noterActivite()
     const profil = await api<Moi>('/auth/moi')
     if (n !== sequence) return
     moi.value = profil

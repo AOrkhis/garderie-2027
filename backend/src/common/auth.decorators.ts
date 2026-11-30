@@ -11,6 +11,8 @@ export interface UtilisateurConnecte {
   adhesionId: number | null;
   garderieId: number | null;
   role: Role | null;
+  /** Début de la session (secondes), pour ne pas la prolonger au-delà de la durée maximale. */
+  debutSession?: number;
 }
 
 export const PUBLIC_KEY = 'public';

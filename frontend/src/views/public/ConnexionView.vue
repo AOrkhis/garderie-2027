@@ -52,7 +52,8 @@ async function renvoyerLien() {
         <h1>Bonjour !</h1>
         <p class="doux">Connectez-vous à votre compte.</p>
       </div>
-      <div v-if="route.query.expire" class="alerte avert">Votre session a expiré. Veuillez vous reconnecter.</div>
+      <div v-if="route.query.inactif" class="alerte avert">Vous avez été déconnecté après 30 minutes d'inactivité, pour protéger les données des enfants.</div>
+      <div v-else-if="route.query.expire" class="alerte avert">Votre session a expiré. Veuillez vous reconnecter.</div>
       <div v-if="route.query.reinitialise" class="alerte">Votre mot de passe a été modifié. Vous pouvez vous connecter.</div>
       <form @submit.prevent="connecter">
         <label class="champ"><span>Courriel</span><input v-model="courriel" type="email" required autocomplete="email" /></label>

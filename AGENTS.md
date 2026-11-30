@@ -38,3 +38,4 @@ SaaS pour garderies (tout en français). Spécifications : `CAHIER_DES_CHARGES.m
 - Santé : `GET /api/sante` vérifie la base. Le pool MySQL a un keep-alive (base externe : connexions inactives coupées par le réseau).
 - Messages de validation : traduits dans `common/validation.ts` (`MESSAGES`, `LIBELLES`) ; un message personnalisé de DTO est conservé tel quel.
 - La base locale du `.env` est la même que la production : toute donnée de test doit être identifiable (ex. `e2e-…@exemple.test`) et supprimée ensuite.
+- Sessions : déconnexion après 30 min d'inactivité et 7 jours maximum (`common/session.ts`, `SESSION_INACTIVITE_MINUTES`, `SESSION_DUREE_MAX_JOURS`). Le début de session (`ses`) est conservé dans les jetons à chaque rafraîchissement. Côté interface : `utils/inactivite.ts` (activité partagée entre onglets, avertissement 1 min avant).

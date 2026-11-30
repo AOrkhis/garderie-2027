@@ -15,6 +15,8 @@ export type Presence = 'ABSENT' | 'PRESENT' | 'PARTI'
 export interface Jetons {
   accessToken: string
   refreshToken: string
+  /** Délai d'inactivité (secondes) avant déconnexion automatique. */
+  inactivite?: number
 }
 
 /** Code d'un forfait (table `forfaits`, géré par le super admin). */

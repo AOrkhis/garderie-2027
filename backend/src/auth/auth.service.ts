@@ -21,6 +21,12 @@ import {
 } from '../common/fonctionnalites';
 import { Role, StatutGarderie } from '../common/enums';
 import { GROUPES_PAR_DEFAUT } from '../common/groupes-defaut';
+import {
+  debutSession,
+  durees,
+  inactiviteS,
+  resteSession,
+} from '../common/session';
 import { genererJeton, hacherJeton } from '../common/jetons';
 import { MailService } from '../common/mail.service';
 import { Adhesion, Garderie, Groupe, Utilisateur } from '../entities';
@@ -100,21 +106,30 @@ export class AuthService implements OnModuleInit {
     );
   }
 
-  async emettreJetons(user: Utilisateur, adhesionId: number | null) {
+  /**
+   * Émet les jetons. Sans `ses`, une nouvelle session commence (connexion) ;
+   * sinon la session existante continue, sans dépasser sa durée maximale.
+   */
+  async emettreJetons(
+    user: Utilisateur,
+    adhesionId: number | null,
+    ses: number = debutSession(),
+  ) {
     const payload: PayloadJwt = {
       sub: user.id,
       adh: adhesionId,
       v: user.versionJeton,
+      ses,
     };
+    const d = durees(ses);
     return {
-      accessToken: await this.jwt.signAsync(payload),
+      accessToken: await this.jwt.signAsync(payload, { expiresIn: d.acces }),
       refreshToken: await this.jwt.signAsync(
         { ...payload, typ: 'refresh' },
-        {
-          secret: this.secretRefresh,
-          expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN') ?? '7d',
-        },
+        { secret: this.secretRefresh, expiresIn: d.rafraichissement },
       ),
+      /** Délai d'inactivité (secondes) avant déconnexion, pour l'interface. */
+      inactivite: inactiviteS(),
     };
   }
 
@@ -317,6 +332,7 @@ export class AuthService implements OnModuleInit {
     const user = await this.utilisateurs.findOneBy({ id: payload.sub });
     if (
       payload.typ !== 'refresh' ||
+      resteSession(payload.ses) <= 0 ||
       !user ||
       !user.actif ||
       user.versionJeton !== payload.v
@@ -325,7 +341,7 @@ export class AuthService implements OnModuleInit {
         'Session expirée, veuillez vous reconnecter.',
       );
     const adhesion = await this.adhesionParDefaut(user.id, payload.adh);
-    return this.emettreJetons(user, adhesion?.id ?? null);
+    return this.emettreJetons(user, adhesion?.id ?? null, payload.ses);
   }
 
   async changerAdhesion(user: UtilisateurConnecte, adhesionId: number) {
@@ -338,6 +354,7 @@ export class AuthService implements OnModuleInit {
     return this.emettreJetons(
       await this.utilisateurs.findOneByOrFail({ id: user.utilisateurId }),
       adhesion.id,
+      user.debutSession,
     );
   }
 
@@ -397,7 +414,7 @@ export class AuthService implements OnModuleInit {
     u.versionJeton += 1;
     await this.utilisateurs.save(u);
     await this.audit.consigner(user, 'utilisateur.mot_de_passe_modifie');
-    return this.emettreJetons(u, user.adhesionId);
+    return this.emettreJetons(u, user.adhesionId, user.debutSession);
   }
 
   async motDePasseOublie(courriel: string) {

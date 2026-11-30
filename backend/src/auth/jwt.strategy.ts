@@ -10,12 +10,15 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
 import { UtilisateurConnecte } from '../common/auth.decorators';
 import { StatutGarderie } from '../common/enums';
+import { resteSession } from '../common/session';
 import { Adhesion, Utilisateur } from '../entities';
 
 export interface PayloadJwt {
   sub: number;
   adh: number | null;
   v: number;
+  /** Début de la session (secondes) : conservé à chaque rafraîchissement. */
+  ses?: number;
   typ?: string;
 }
 
@@ -37,6 +40,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   async validate(payload: PayloadJwt): Promise<UtilisateurConnecte> {
     if (payload.typ || typeof payload.sub !== 'number')
       throw new UnauthorizedException('Jeton invalide.');
+    if (resteSession(payload.ses) <= 0)
+      throw new UnauthorizedException(
+        'Session expirée, veuillez vous reconnecter.',
+      );
     const user = await this.utilisateurs.findOneBy({ id: payload.sub });
     if (!user || !user.actif || user.versionJeton !== payload.v)
       throw new UnauthorizedException(
@@ -67,6 +74,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       adhesionId: adhesion?.id ?? null,
       garderieId: adhesion?.garderieId ?? null,
       role: adhesion?.role ?? null,
+      debutSession: payload.ses!,
     };
   }
 }
