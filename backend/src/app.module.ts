@@ -30,6 +30,17 @@ import { SuperAdminModule } from './super-admin/super-admin.module';
         dateStrings: ['DATE'],
         autoLoadEntities: true,
         synchronize: config.get('DB_SYNCHRONIZE') === 'true',
+        // MySQL externe : un pare-feu/NAT peut couper silencieusement les
+        // connexions inactives. Sans ces options, le pool réutilise un socket
+        // mort et la requête attend indéfiniment (connexion « bloquée »).
+        connectTimeout: 10_000,
+        extra: {
+          enableKeepAlive: true,
+          keepAliveInitialDelay: 10_000,
+          maxIdle: 2,
+          idleTimeout: 60_000,
+          connectionLimit: 10,
+        },
       }),
     }),
     CommonModule,

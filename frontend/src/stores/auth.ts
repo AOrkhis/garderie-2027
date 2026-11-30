@@ -52,28 +52,37 @@ export const useAuthStore = defineStore('auth', () => {
     return '/connexion'
   })
 
+  // Seul le dernier chargement compte : un chargement lancé en arrière-plan
+  // (vieux jeton) ne doit pas écraser la session ouverte entre-temps.
+  let sequence = 0
   async function chargerMoi() {
+    const n = ++sequence
     const j = jetons.lire()
-    if (!j) {
-      moi.value = null
-    } else if (jetonExpire(j.accessToken) && !(await rafraichirSession())) {
-      // Jeton expiré + refresh impossible : pas besoin d'appeler /auth/moi.
-      jetons.ecrire(null)
-      moi.value = null
-    } else {
+    let resultat: Moi | null = null
+    if (j && !(jetonExpire(j.accessToken) && !(await rafraichirSession()))) {
       try {
-        moi.value = await api<Moi>('/auth/moi')
-        void chargerLogoGarderie()
+        resultat = await api<Moi>('/auth/moi')
       } catch {
-        moi.value = null
+        resultat = null
       }
+    } else if (j && jetons.lire()?.refreshToken === j.refreshToken) {
+      jetons.ecrire(null)
     }
+    if (n !== sequence) return
+    moi.value = resultat
     charge.value = true
+    void chargerLogoGarderie()
   }
 
+  /** Ouvre une session : les erreurs remontent (pas de connexion « silencieuse » ratée). */
   async function ouvrirSession(j: Jetons) {
+    const n = ++sequence
     jetons.ecrire(j)
-    await chargerMoi()
+    const profil = await api<Moi>('/auth/moi')
+    if (n !== sequence) return
+    moi.value = profil
+    charge.value = true
+    void chargerLogoGarderie()
   }
 
   async function connexion(courriel: string, motDePasse: string) {
@@ -93,8 +102,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function deconnexion() {
+    sequence++
     jetons.ecrire(null)
     moi.value = null
+    charge.value = true
+    void chargerLogoGarderie()
   }
 
   return {
