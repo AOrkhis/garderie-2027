@@ -17,13 +17,18 @@ export class AppController {
   @Get('sante')
   async sante() {
     const debut = Date.now();
+    let minuteur: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         this.dataSource.query('SELECT 1'),
-        new Promise((_, r) => setTimeout(() => r(new Error('délai')), 5_000)),
+        new Promise((_, rejeter) => {
+          minuteur = setTimeout(() => rejeter(new Error('délai')), 5_000);
+        }),
       ]);
     } catch {
       throw new ServiceUnavailableException('Base de données injoignable.');
+    } finally {
+      clearTimeout(minuteur);
     }
     return { ok: true, baseMs: Date.now() - debut };
   }

@@ -4,10 +4,12 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import type { Jetons } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationsStore } from '@/stores/notifications'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const notif = useNotificationsStore()
 const etat = ref<'chargement' | 'erreur'>('chargement')
 const message = ref('')
 
@@ -19,7 +21,8 @@ onMounted(async () => {
       auth: false,
     })
     await auth.ouvrirSession(jetons)
-    router.push({ path: auth.accueil, query: { bienvenue: '1' } })
+    notif.succes(`Courriel confirmé. Bienvenue, ${auth.moi?.prenom ?? ''} ! Suivez la liste de démarrage pour configurer votre garderie.`)
+    router.replace(auth.accueil)
   } catch (e) {
     etat.value = 'erreur'
     message.value = (e as Error).message
