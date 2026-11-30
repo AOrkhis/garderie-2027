@@ -43,6 +43,10 @@ export class Utilisateur {
   @Column({ type: 'datetime', nullable: true, select: false })
   jetonReinitialisationExpireLe: Date | null;
 
+  /** Date d'acceptation des conditions d'utilisation et de la politique de confidentialité. */
+  @Column({ type: 'datetime', nullable: true })
+  conditionsAccepteesLe: Date | null;
+
   /** Le courriel a été confirmé (obligatoire pour se connecter). */
   @Column({ type: 'datetime', nullable: true })
   courrielConfirmeLe: Date | null;

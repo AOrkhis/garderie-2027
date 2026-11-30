@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Between, In, Repository } from 'typeorm';
 import { AuditService } from '../common/audit.service';
 import { UtilisateurConnecte } from '../common/auth.decorators';
 import { dateDuJour, heureActuelle } from '../common/dates';
@@ -14,7 +14,20 @@ import { EnfantsService } from '../enfants/enfants.service';
 import { Enfant, EntreeJournal, Garderie } from '../entities';
 import { PhotosService } from '../photos/photos.service';
 import { CreerEntreeDto, ModifierEntreeDto } from './journal.dto';
+import { ResumeParentsService } from './resume-parents.service';
 import { MOMENTS_REPAS, nettoyerDonnees } from './schemas';
+
+const LIBELLES_TYPES: Record<string, string> = {
+  ARRIVEE: 'Arrivée',
+  DEPART: 'Départ',
+  REPAS: 'Repas',
+  SIESTE: 'Sieste',
+  ACTIVITE: 'Activité',
+  HYGIENE: 'Hygiène',
+  HUMEUR: 'Humeur',
+  REMARQUE: 'Remarque',
+  PHOTO: 'Photo',
+};
 
 const minutes = (h: string) =>
   Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
@@ -25,6 +38,7 @@ export class JournalService {
     private readonly audit: AuditService,
     private readonly enfantsService: EnfantsService,
     private readonly photosService: PhotosService,
+    private readonly resumeParents: ResumeParentsService,
     @InjectRepository(EntreeJournal)
     private readonly entrees: Repository<EntreeJournal>,
     @InjectRepository(Enfant) private readonly enfants: Repository<Enfant>,
@@ -231,12 +245,13 @@ export class JournalService {
         'Impossible de créer une entrée dans le futur.',
       );
 
+    const ids = [...new Set(dto.enfantIds)];
     const enfants = await this.enfants.findBy({
-      id: In(dto.enfantIds),
+      id: In(ids),
       garderieId: g.id,
       statut: StatutEnfant.ACTIF,
     });
-    if (enfants.length !== dto.enfantIds.length)
+    if (enfants.length !== ids.length)
       throw new BadRequestException('Enfant invalide.');
     const photos = await this.photosService.verifierPhotos(
       user,
@@ -266,6 +281,8 @@ export class JournalService {
         }),
       ),
     );
+    if (dto.type === TypeEntree.DEPART && date === aujourdhui)
+      this.resumeParents.envoyerApresDepart(g, enfants, date);
     return this.recharger(creees.map((e) => e.id));
   }
 
@@ -303,13 +320,63 @@ export class JournalService {
     const entree = await this.modifiable(user, id);
     if (dto.heure) entree.heure = dto.heure;
     if (dto.donnees) entree.donnees = nettoyerDonnees(entree.type, dto.donnees);
-    if (dto.photoIds)
+    if (dto.photoIds) {
       entree.photos = await this.photosService.verifierPhotos(
         user,
         dto.photoIds,
       );
+      if (entree.photos.length) {
+        const enfant = await this.enfants.findOneBy({ id: entree.enfantId });
+        if (!enfant?.consentementPhoto)
+          throw new BadRequestException(
+            `Pas de consentement photo pour : ${enfant?.prenom ?? 'cet enfant'}.`,
+          );
+      }
+    }
     await this.entrees.save(entree);
     return (await this.recharger([id]))[0];
+  }
+
+  /** Export CSV (séparateur « ; », BOM UTF-8 : s'ouvre directement dans Excel en français). */
+  async exporterCsv(user: UtilisateurConnecte, du: string, au: string) {
+    if (au < du)
+      throw new BadRequestException(
+        'La date de fin doit suivre la date de début.',
+      );
+    const jours =
+      (new Date(`${au}T00:00:00Z`).getTime() -
+        new Date(`${du}T00:00:00Z`).getTime()) /
+      86_400_000;
+    if (jours > 366)
+      throw new BadRequestException("L'export est limité à un an.");
+    const entrees = await this.entrees.find({
+      where: { garderieId: user.garderieId!, date: Between(du, au) },
+      relations: { auteur: true, enfant: true },
+      order: { date: 'ASC', heure: 'ASC', id: 'ASC' },
+    });
+    const cellule = (v: unknown) => {
+      const s = String(v ?? '');
+      return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lignes = [
+      ['Date', 'Heure', 'Enfant', 'Type', 'Détails', 'Saisi par'],
+      ...entrees.map((e) => [
+        e.date,
+        e.heure.slice(0, 5),
+        e.enfant ? `${e.enfant.prenom} ${e.enfant.nom}` : '',
+        LIBELLES_TYPES[e.type] ?? e.type,
+        Object.entries(e.donnees as Record<string, string>)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' | '),
+        e.auteur ? `${e.auteur.prenom} ${e.auteur.nom}` : '',
+      ]),
+    ];
+    await this.audit.consigner(user, 'journal.exporte', undefined, {
+      du,
+      au,
+      lignes: entrees.length,
+    });
+    return `\uFEFF${lignes.map((l) => l.map(cellule).join(';')).join('\r\n')}\r\n`;
   }
 
   async supprimer(user: UtilisateurConnecte, id: number) {

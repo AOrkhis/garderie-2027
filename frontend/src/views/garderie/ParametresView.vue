@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '@/api/client'
+import { api, apiBlob } from '@/api/client'
 import type { Forfait, Garderie } from '@/api/types'
 import JaugeUtilisation from '@/components/JaugeUtilisation.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -14,7 +14,7 @@ const notif = useNotificationsStore()
 const route = useRoute()
 const router = useRouter()
 const garderie = ref<Garderie | null>(null)
-const f = reactive({ nom: '', adresse: '', telephone: '', courriel: '', heuresOuverture: '', fuseauHoraire: 'America/Toronto' })
+const f = reactive({ nom: '', adresse: '', telephone: '', courriel: '', heuresOuverture: '', fuseauHoraire: 'America/Toronto', resumeQuotidienParents: true })
 const FUSEAUX = ['America/Toronto', 'America/Montreal', 'America/Halifax', 'America/Moncton', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'Europe/Paris', 'Europe/Brussels', 'Europe/Zurich', 'Africa/Casablanca', 'Africa/Dakar', 'Africa/Abidjan', 'Africa/Tunis', 'Africa/Algiers']
 const grille = useForfaitsStore()
 const forfaits = computed(() => grille.forfaits)
@@ -56,6 +56,7 @@ onMounted(async () => {
     courriel: g.courriel ?? '',
     heuresOuverture: g.heuresOuverture ?? '',
     fuseauHoraire: g.fuseauHoraire,
+    resumeQuotidienParents: g.resumeQuotidienParents ?? true,
   })
   if (route.query.abonnement === 'succes') {
     notif.succes('Paiement confirmé. Votre nouveau forfait sera appliqué dans quelques instants.')
@@ -105,6 +106,26 @@ async function ouvrirPortail() {
 }
 
 const envoiLogo = ref(false)
+
+const ilYaJours = (n: number) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA')
+const exportation = reactive({ du: ilYaJours(30), au: ilYaJours(0), enCours: false })
+
+async function exporter() {
+  exportation.enCours = true
+  try {
+    const blob = await apiBlob(`/journal/export?du=${exportation.du}&au=${exportation.au}`)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `journal-${exportation.du}-au-${exportation.au}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    notif.erreur(err)
+  } finally {
+    exportation.enCours = false
+  }
+}
 
 async function televerserLogo(e: Event) {
   const champ = e.target as HTMLInputElement
@@ -246,6 +267,18 @@ async function supprimerLogo() {
       </div>
     </div>
 
+    <div class="carte">
+      <h2 style="margin-top: 0">Exporter le journal</h2>
+      <p class="petit doux" style="margin-top: -0.3rem">
+        Toutes les entrées de la période, au format CSV (s'ouvre dans Excel ou Google Sheets). Un an maximum.
+      </p>
+      <form class="rangee export" @submit.prevent="exporter">
+        <label class="champ"><span>Du</span><input v-model="exportation.du" type="date" required /></label>
+        <label class="champ"><span>Au</span><input v-model="exportation.au" type="date" required :min="exportation.du" /></label>
+        <button class="btn secondaire" :disabled="exportation.enCours">{{ exportation.enCours ? 'Préparation…' : 'Télécharger' }}</button>
+      </form>
+    </div>
+
     <form class="carte" @submit.prevent="enregistrer">
       <label class="champ"><span>Nom</span><input v-model="f.nom" required maxlength="150" /></label>
       <label class="champ"><span>Adresse</span><input v-model="f.adresse" maxlength="255" /></label>
@@ -260,6 +293,13 @@ async function supprimerLogo() {
           </select>
         </label>
       </div>
+      <label class="option">
+        <input v-model="f.resumeQuotidienParents" type="checkbox" />
+        <span>
+          <strong>Résumé de la journée par courriel aux parents</strong>
+          <small class="doux">Envoyé automatiquement quand le départ d'un enfant est noté : repas, sieste, humeur, activités et mot de l'équipe.</small>
+        </span>
+      </label>
       <div v-if="message" class="alerte">{{ message }}</div>
       <div v-if="erreur" class="alerte erreur">{{ erreur }}</div>
       <button class="btn">Enregistrer</button>
@@ -268,6 +308,36 @@ async function supprimerLogo() {
 </template>
 
 <style scoped>
+.export {
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.export .champ {
+  margin: 0;
+  flex: 1;
+  min-width: 140px;
+}
+.option {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  margin: 0.25rem 0 1rem;
+  border: 1px solid var(--c-bord);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.option input {
+  margin-top: 0.2rem;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.option span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
 .logo-bloc {
   display: flex;
   align-items: center;

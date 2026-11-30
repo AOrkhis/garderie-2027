@@ -22,6 +22,9 @@ const MESSAGES: Record<string, string> = {
   min: 'est trop petit',
   max: 'est trop grand',
   arrayNotEmpty: 'ne doit pas être vide',
+  arrayUnique: 'contient des doublons',
+  arrayMaxSize: 'contient trop d’éléments',
+  isObject: 'doit être un objet',
   whitelistValidation: "n'est pas un champ permis",
 };
 
@@ -32,9 +35,12 @@ function aplatir(erreurs: ValidationError[], parent = ''): string[] {
     const principale =
       contraintes.find((c) => c === 'isNotEmpty' || c === 'isDefined') ??
       contraintes[0];
-    const propres = principale
-      ? [`Le champ « ${champ} » ${MESSAGES[principale] ?? "n'est pas valide"}.`]
-      : [];
+    // Contrainte non traduite : on garde son message (messages personnalisés des DTO).
+    const propres = !principale
+      ? []
+      : MESSAGES[principale]
+        ? [`Le champ « ${champ} » ${MESSAGES[principale]}.`]
+        : [e.constraints![principale]!];
     return [...propres, ...aplatir(e.children ?? [], champ)];
   });
 }

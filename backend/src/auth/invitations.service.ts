@@ -89,14 +89,15 @@ export class InvitationsService {
     const salutation = inv.prenom ? `Bonjour ${inv.prenom},` : 'Bonjour,';
     const texte =
       inv.role === Role.PARENT
-        ? `${salutation}\n\nLa garderie « ${garderie.nom} » vous invite à suivre la journée de ${enfant?.prenom ?? 'votre enfant'} sur Garderie 2027 : activités, repas, siestes et photos.\n\nCliquez sur le lien ci-dessous pour activer votre compte (valide 7 jours).`
-        : `${salutation}\n\nLa garderie « ${garderie.nom} » vous invite à rejoindre son équipe sur Garderie 2027 en tant que ${LIBELLES_ROLE[inv.role]}.\n\nCliquez sur le lien ci-dessous pour activer votre compte (valide 7 jours).`;
+        ? `${salutation}\n\nLa garderie « ${garderie.nom} » vous invite à suivre la journée de ${enfant?.prenom ?? 'votre enfant'} sur Garderie 2027 : activités, repas, siestes et photos.\n\nCliquez sur le bouton ci-dessous pour activer votre compte (valide 7 jours).`
+        : `${salutation}\n\nLa garderie « ${garderie.nom} » vous invite à rejoindre son équipe sur Garderie 2027 en tant que ${LIBELLES_ROLE[inv.role]}.\n\nCliquez sur le bouton ci-dessous pour activer votre compte (valide 7 jours).`;
     const lien = `${this.mail.frontendUrl}/invitation/${jeton}`;
     await this.mail.envoyer(
       courriel,
       `Invitation — ${garderie.nom}`,
       texte,
       lien,
+      "Accepter l'invitation",
     );
     await this.audit.consigner(
       auteur,
@@ -187,6 +188,7 @@ export class InvitationsService {
             motDePasseHash: await hacherMotDePasse(dto.motDePasse),
             prenom,
             nom,
+            conditionsAccepteesLe: new Date(),
           }),
         );
       }

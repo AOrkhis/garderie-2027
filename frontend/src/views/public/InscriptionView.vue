@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 
-const f = reactive({ nomGarderie: '', adresse: '', telephone: '', prenom: '', nom: '', courriel: '', motDePasse: '', confirmation: '' })
+const f = reactive({ nomGarderie: '', adresse: '', telephone: '', prenom: '', nom: '', courriel: '', motDePasse: '', confirmation: '', accepteConditions: false })
 const erreur = ref('')
 const envoi = ref(false)
 const enAttente = ref(false)
@@ -67,6 +67,15 @@ async function inscrire() {
           <label class="champ"><span>Confirmer</span><input v-model="f.confirmation" type="password" required autocomplete="new-password" /></label>
         </div>
 
+        <label class="case-conditions">
+          <input v-model="f.accepteConditions" type="checkbox" required />
+          <span>
+            J'accepte les <RouterLink to="/conditions" target="_blank">conditions d'utilisation</RouterLink> et la
+            <RouterLink to="/confidentialite" target="_blank">politique de confidentialité</RouterLink>, et je confirme être
+            autorisé·e à inscrire cette garderie.
+          </span>
+        </label>
+
         <div v-if="erreur" class="alerte erreur">{{ erreur }}</div>
         <button class="btn bloc" :disabled="envoi">{{ envoi ? 'Création…' : 'Créer ma garderie' }}</button>
         <p class="centre petit" style="margin-top: 1rem">Déjà inscrit ? <RouterLink to="/connexion">Se connecter</RouterLink></p>
@@ -77,6 +86,21 @@ async function inscrire() {
 </template>
 
 <style scoped>
+.case-conditions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin: 0.4rem 0 1rem;
+  cursor: pointer;
+}
+.case-conditions input {
+  margin-top: 0.2rem;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
 .courrier {
   font-size: 3rem;
   margin-bottom: 0.5rem;

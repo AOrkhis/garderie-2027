@@ -74,8 +74,8 @@ export class StripeService {
         ? undefined
         : (garderie.courriel ?? undefined),
       line_items: [{ price: prixId, quantity: 1 }],
-      success_url: `${this.frontendUrl}/parametres?abonnement=succes`,
-      cancel_url: `${this.frontendUrl}/parametres?abonnement=annule`,
+      success_url: `${this.frontendUrl}/garderie/parametres?abonnement=succes`,
+      cancel_url: `${this.frontendUrl}/garderie/parametres?abonnement=annule`,
       metadata: meta,
       subscription_data: { metadata: meta },
     });
@@ -91,7 +91,7 @@ export class StripeService {
       throw new BadRequestException('Aucun paiement Stripe enregistré.');
     const session = await this.client.billingPortal.sessions.create({
       customer: garderie.stripeClientId,
-      return_url: `${this.frontendUrl}/parametres`,
+      return_url: `${this.frontendUrl}/garderie/parametres`,
     });
     return { url: session.url };
   }

@@ -22,6 +22,7 @@ export class ModifierGarderieDto {
   @IsOptional() @IsEmail() courriel?: string;
   @IsOptional() @IsString() @MaxLength(100) heuresOuverture?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(60) fuseauHoraire?: string;
+  @IsOptional() @IsBoolean() resumeQuotidienParents?: boolean;
 }
 
 export class GroupeDto {

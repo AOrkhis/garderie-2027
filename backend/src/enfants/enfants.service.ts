@@ -259,6 +259,7 @@ export class EnfantsService {
         `${enfant.prenom} a été ajouté à votre compte`,
         `Bonjour ${existant.prenom},\n\nLa garderie « ${garderie.nom} » a ajouté ${enfant.prenom} à votre compte. Vous pouvez maintenant suivre sa journée.`,
         `${this.mail.frontendUrl}/connexion`,
+        'Voir sa journée',
       );
       await this.audit.consigner(user, 'parent.lie', `enfant:${enfantId}`, {
         parentId: existant.id,

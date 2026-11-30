@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Param,
   Patch,
   Post,
@@ -25,7 +26,12 @@ import {
   ReinitialiserDto,
   RenvoyerConfirmationDto,
 } from './auth.dto';
+import { Limiteur } from '../common/limiteur';
 import { AuthService } from './auth.service';
+
+// 3 courriels par adresse et par quart d'heure ; 10 inscriptions par heure et par adresse IP.
+const limiteCourriels = new Limiteur(3, 15 * 60_000);
+const limiteInscriptions = new Limiteur(10, 60 * 60_000);
 import { InvitationsService } from './invitations.service';
 
 @Controller()
@@ -37,7 +43,8 @@ export class AuthController {
 
   @Public()
   @Post('auth/inscription-garderie')
-  inscrire(@Body() dto: InscriptionGarderieDto) {
+  inscrire(@Body() dto: InscriptionGarderieDto, @Ip() ip: string) {
+    limiteInscriptions.verifier(ip);
     return this.auth.inscrireGarderie(dto);
   }
 
@@ -59,6 +66,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('auth/renvoyer-confirmation')
   async renvoyerConfirmation(@Body() dto: RenvoyerConfirmationDto) {
+    limiteCourriels.verifier(`confirmation:${dto.courriel}`);
     await this.auth.renvoyerConfirmation(dto.courriel);
     return {
       message:
@@ -108,6 +116,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('auth/mot-de-passe-oublie')
   async motDePasseOublie(@Body() dto: MotDePasseOublieDto) {
+    limiteCourriels.verifier(`reinitialisation:${dto.courriel}`);
     await this.auth.motDePasseOublie(dto.courriel);
     return {
       message:

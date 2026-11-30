@@ -20,9 +20,10 @@ import {
   resumeForfait,
 } from '../common/fonctionnalites';
 import { Role, StatutGarderie } from '../common/enums';
+import { GROUPES_PAR_DEFAUT } from '../common/groupes-defaut';
 import { genererJeton, hacherJeton } from '../common/jetons';
 import { MailService } from '../common/mail.service';
-import { Adhesion, Garderie, Utilisateur } from '../entities';
+import { Adhesion, Garderie, Groupe, Utilisateur } from '../entities';
 import {
   ChangerMotDePasseDto,
   ConnexionDto,
@@ -167,6 +168,7 @@ export class AuthService implements OnModuleInit {
           prenom: dto.prenom.trim(),
           nom: dto.nom.trim(),
           telephone: dto.telephone ?? null,
+          conditionsAccepteesLe: new Date(),
           jetonConfirmationHash: hash,
           jetonConfirmationExpireLe: new Date(Date.now() + 48 * 60 * 60 * 1000),
         }),
@@ -177,6 +179,16 @@ export class AuthService implements OnModuleInit {
           garderieId: garderie.id,
           role: Role.ADMIN,
         }),
+      );
+      // Groupes d'âge prêts à l'emploi : l'affectation automatique fonctionne dès le 1er enfant.
+      await m.save(
+        GROUPES_PAR_DEFAUT.map(({ description, ...g }) =>
+          m.create(Groupe, {
+            ...g,
+            garderieId: garderie.id,
+            description: description.join('\n'),
+          }),
+        ),
       );
       return { user, adhesion };
     });
@@ -194,8 +206,9 @@ export class AuthService implements OnModuleInit {
     await this.mail.envoyer(
       user.courriel,
       'Confirmez votre courriel — Garderie 2027',
-      `Bonjour ${user.prenom},\n\nBienvenue sur Garderie 2027 ! Pour activer votre compte, confirmez votre courriel en cliquant sur le lien ci-dessous (valide 48 heures).`,
+      `Bonjour ${user.prenom},\n\nBienvenue sur Garderie 2027 ! Pour activer votre compte, confirmez votre courriel en cliquant sur le bouton ci-dessous (valide 48 heures).`,
       `${this.mail.frontendUrl}/confirmer-courriel/${jeton}`,
+      'Confirmer mon courriel',
     );
   }
 
@@ -401,8 +414,9 @@ export class AuthService implements OnModuleInit {
     await this.mail.envoyer(
       user.courriel,
       'Réinitialisation de votre mot de passe',
-      `Bonjour ${user.prenom},\n\nPour choisir un nouveau mot de passe, cliquez sur le lien ci-dessous (valide 1 heure). Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel.`,
+      `Bonjour ${user.prenom},\n\nPour choisir un nouveau mot de passe, cliquez sur le bouton ci-dessous (valide 1 heure). Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel.`,
       `${this.mail.frontendUrl}/reinitialiser-mot-de-passe?jeton=${jeton}`,
+      'Choisir un nouveau mot de passe',
     );
   }
 

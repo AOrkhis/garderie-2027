@@ -114,6 +114,7 @@ export interface Garderie {
   limites: Limites
   utilisation: { enfants: number; personnel: number }
   logoUrl?: string | null
+  resumeQuotidienParents?: boolean
   logoMime?: string | null
   aLogo?: boolean
   stripeClientId?: string | null

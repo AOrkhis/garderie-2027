@@ -40,6 +40,10 @@ export class Garderie {
   @Column({ type: 'varchar', length: 100, nullable: true })
   heuresOuverture: string | null;
 
+  /** Courriel « résumé de la journée » envoyé aux parents au départ de l'enfant. */
+  @Column({ default: true })
+  resumeQuotidienParents: boolean;
+
   @Column({ length: 60, default: 'America/Toronto' })
   fuseauHoraire: string;
 

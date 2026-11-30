@@ -216,6 +216,8 @@ const QUANT: [string, string][] = [
         <span class="espace" />
         <RouterLink to="/connexion">Connexion</RouterLink>
         <RouterLink to="/inscription">Inscription</RouterLink>
+        <RouterLink to="/confidentialite">Confidentialité</RouterLink>
+        <RouterLink to="/conditions">Conditions</RouterLink>
         <span class="doux">© {{ new Date().getFullYear() }} Garderie 2027</span>
       </div>
     </footer>

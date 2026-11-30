@@ -52,3 +52,8 @@ export class VueJourDto {
   @IsOptional() @IsDateString() date?: string;
   @IsOptional() @Type(() => Number) @IsInt() groupeId?: number;
 }
+
+export class ExportDto {
+  @IsDateString() du: string;
+  @IsDateString() au: string;
+}

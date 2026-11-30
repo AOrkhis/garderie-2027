@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import type { Jetons, Role } from '@/api/types'
 import LogoMarque from '@/components/LogoMarque.vue'
@@ -93,6 +93,10 @@ async function accepter() {
           </template>
           <div v-if="erreur" class="alerte erreur">{{ erreur }}</div>
           <button class="btn bloc" :disabled="envoi">Accepter l'invitation</button>
+          <p class="petit doux centre" style="margin: 0.8rem 0 0">
+            En acceptant, vous acceptez les <RouterLink to="/conditions" target="_blank">conditions d'utilisation</RouterLink> et la
+            <RouterLink to="/confidentialite" target="_blank">politique de confidentialité</RouterLink>.
+          </p>
         </form>
       </template>
     </div>

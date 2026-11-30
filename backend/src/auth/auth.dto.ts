@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  Equals,
   IsEmail,
   IsInt,
   IsNotEmpty,
@@ -20,6 +21,11 @@ export class InscriptionGarderieDto {
   @IsString() @IsNotEmpty() @MaxLength(80) nom: string;
   @Transform(minuscules) @IsEmail() courriel: string;
   @IsString() @MinLength(8) @MaxLength(100) motDePasse: string;
+  @Equals(true, {
+    message:
+      "Vous devez accepter les conditions d'utilisation et la politique de confidentialité.",
+  })
+  accepteConditions: boolean;
 }
 
 export class ConnexionDto {
