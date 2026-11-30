@@ -33,6 +33,22 @@ let rafraichissement: Promise<boolean> | null = null
 let surDeconnexion: () => void = () => {}
 export const definirSurDeconnexion = (fn: () => void) => (surDeconnexion = fn)
 
+/** Rafraîchit la session en partageant la promesse en cours (pas de double appel). */
+export function rafraichirSession(): Promise<boolean> {
+  rafraichissement ??= rafraichir().finally(() => (rafraichissement = null))
+  return rafraichissement
+}
+
+/** Vrai si le jeton JWT est expiré (ou illisible) — évite un appel voué au 401. */
+export function jetonExpire(token: string): boolean {
+  try {
+    const p = JSON.parse(atob(token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { exp?: number }
+    return !p.exp || p.exp * 1000 <= Date.now() + 5_000
+  } catch {
+    return true
+  }
+}
+
 async function rafraichir(): Promise<boolean> {
   const j = jetons.lire()
   if (!j) return false
@@ -77,8 +93,7 @@ export async function api<T = unknown>(
   }
 
   if (res.status === 401 && auth && j && reessai) {
-    rafraichissement ??= rafraichir().finally(() => (rafraichissement = null))
-    if (await rafraichissement) return api<T>(chemin, options, false)
+    if (await rafraichirSession()) return api<T>(chemin, options, false)
     jetons.ecrire(null)
     surDeconnexion()
   }
@@ -101,8 +116,7 @@ export async function apiBlob(chemin: string, reessai = true): Promise<Blob> {
     throw new ApiError('Impossible de joindre le serveur. Vérifiez votre connexion.', 0)
   }
   if (res.status === 401 && j && reessai) {
-    rafraichissement ??= rafraichir().finally(() => (rafraichissement = null))
-    if (await rafraichissement) return apiBlob(chemin, false)
+    if (await rafraichirSession()) return apiBlob(chemin, false)
     jetons.ecrire(null)
     surDeconnexion()
   }

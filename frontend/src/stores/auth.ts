@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, apiBlob, jetons } from '@/api/client'
+import { api, apiBlob, jetonExpire, jetons, rafraichirSession } from '@/api/client'
 import type { Jetons, Moi } from '@/api/types'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -53,7 +53,12 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   async function chargerMoi() {
-    if (!jetons.lire()) {
+    const j = jetons.lire()
+    if (!j) {
+      moi.value = null
+    } else if (jetonExpire(j.accessToken) && !(await rafraichirSession())) {
+      // Jeton expiré + refresh impossible : pas besoin d'appeler /auth/moi.
+      jetons.ecrire(null)
       moi.value = null
     } else {
       try {

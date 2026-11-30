@@ -49,7 +49,15 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  if (!auth.charge) await auth.chargerMoi()
+  if (!auth.charge) {
+    if (to.meta.public) {
+      // Pages publiques : rendre tout de suite, l'auth se charge en arrière-plan
+      // (évite une page blanche pendant le démarrage à froid du serveur).
+      void auth.chargerMoi()
+    } else {
+      await auth.chargerMoi()
+    }
+  }
 
   if (to.meta.public) {
     if (to.meta.invite && auth.connecte) return auth.accueil
